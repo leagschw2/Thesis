@@ -10,7 +10,7 @@
 relapse_times <- df_patient$time_years[df_patient$outcome == 1]
 summary(relapse_times)
 
-par(mar=c(5,5,4,2))  # bottom, left, top, right margins
+par(mfrow = c(1,1))
 hist(relapse_times,
      main="Distribution of Relapse Times",
      xlab="Years since diagnosis",
@@ -58,9 +58,9 @@ abline(v=c(2,3,5,10), lty=2, col="grey")
   ## Correlation between Variables ##
 # Corr between numeric variables
 numeric_vars <- c(
-  "pr", "er", "pathsize", "time_dx_to_tx", "time_days", "follow_up_year",
+  "pathsize", "time_dx_to_tx", "time_days", "follow_up_year",
   "follow_up_age", "exit_year", "exit_age", "relapse_year", "relapse_age",
-  "index_age", "index_year", "birth_year"
+  "index_age", "index_year", "birth_year", "pr_pct", "er_pct"
 )
 
 cor_num <- cor(df_patient[, numeric_vars], use="pairwise.complete.obs")
@@ -98,3 +98,11 @@ corrplot(cor_mixed, method="color", type="upper",
 
 table(df_patient$lymph)
 table(df_patient$ven)
+
+
+sum(df_patient$outcome == 1)
+max(df_patient$time_years)
+
+summary(df_patient$time_years)
+
+sum(df_patient$time_years == 0)

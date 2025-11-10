@@ -6,6 +6,9 @@
 #
 ##############################
 
+library(dplyr)
+library(ggplot2)
+
 # ----------------------------- Original Data -------------------------------- #
 
 ## Original Data ##
@@ -144,7 +147,7 @@ df_cleaned[df_cleaned == ""] <- NA
 
 # 2. Variables where 9 represents unknown
 for (var in c("bd", "lat", "beh", "civ", "m_detec", "y_ptnm", 
-              "grd", "sfu", "her2rec", "lymph", "ven")) {
+              "grd", "sfu", "her2rec")) {
   df_cleaned[[var]] <- as.character(df_cleaned[[var]])
   df_cleaned[[var]][df_cleaned[[var]] == "9"] <- NA
   df_cleaned[[var]] <- as.factor(df_cleaned[[var]])
@@ -152,21 +155,32 @@ for (var in c("bd", "lat", "beh", "civ", "m_detec", "y_ptnm",
 
 for (var in c("lymph", "ven")) {
   df_cleaned[[var]] <- as.character(df_cleaned[[var]])
-  df_cleaned[[var]][df_cleaned[[var]] == "8"] <- NA
+
+    df_cleaned[[var]][df_cleaned[[var]] == "9"] <- NA
+  # Keep 8 as "Cannot_assess"
+  df_cleaned[[var]][df_cleaned[[var]] == "8"] <- "Cannot_assess"
+  
   df_cleaned[[var]] <- as.factor(df_cleaned[[var]])
 }
 
-# 3. Variables where 88, 99, and X represent unknown
+
+# 3. Variables where 99 represents unknown
 for (var in c("ct", "cn", "cm", "pt", "pn", "pm", "stg")) {
   df_cleaned[[var]] <- as.character(df_cleaned[[var]])
-  df_cleaned[[var]][df_cleaned[[var]] %in% c("88", "99", "X")] <- NA
+  df_cleaned[[var]][df_cleaned[[var]] %in% c("99")] <- NA
+  df_cleaned[[var]][df_cleaned[[var]] == "X"] <- NA
+  df_cleaned[[var]][df_cleaned[[var]] == "88"] <- NA
+  
+  
+  
   df_cleaned[[var]] <- as.factor(df_cleaned[[var]])
 }
 
-# 4. Treatment variables: 998, 999, X represent unknown
+# 4. Treatment variables: 999 represents unknown
 for (var in c("tt1", "tt2", "tt3", "tt4", "tt5")) {
   df_cleaned[[var]] <- as.character(df_cleaned[[var]])
-  df_cleaned[[var]][df_cleaned[[var]] %in% c("998", "999")] <- NA
+  df_cleaned[[var]][df_cleaned[[var]] %in% c("999")] <- NA
+  df_cleaned[[var]][df_cleaned[[var]] == "998"] <- "No_treatment"
   df_cleaned[[var]] <- as.factor(df_cleaned[[var]])
 }
 
@@ -177,8 +191,6 @@ for (var in c("yyb", "yyf", "nat")) {
 }
 
 df_cleaned$age_i[df_cleaned$age_i == 99999] <- NA
-df_cleaned$her2rec[df_cleaned$her2rec == 3] <- NA
-df_cleaned$mph[df_cleaned$mph == 0] <- NA
 
 for (var in c("pathsize")) {
   df_cleaned[[var]] <- as.numeric(df_cleaned[[var]])
@@ -192,11 +204,60 @@ table(df_cleaned$pr)
 for (var in c("er", "pr")) {
   df_cleaned[[var]] <- as.numeric(df_cleaned[[var]])  # make sure numeric
   df_cleaned[[var]][df_cleaned[[var]] == 222] <- 0
-  df_cleaned[[var]][df_cleaned[[var]] %in% c(333, 888, 999)] <- NA
 }
 
 # Recode values for sfu
 df_cleaned$sfu[df_cleaned$sfu == "3"] <- NA
+
+# ----------------------------- Recoding ER/PR Variable -------------------------------- #
+
+# Function to process receptor variables
+process_receptor <- function(df, var_name) {
+  
+  original_var <- paste0(var_name, "_original")  # Save original
+  pct_var <- paste0(var_name, "_pct")            # Continuous %
+  status_var <- paste0(var_name, "_status")      # Categorical status
+  
+  # Save original
+  df[[original_var]] <- df[[var_name]]
+  
+  # Create continuous % variable
+  df[[pct_var]] <- as.numeric(df[[var_name]])
+  df[[pct_var]][df[[var_name]] == "333"] <- NA   # Known positive, but % unknown
+  df[[pct_var]][df[[var_name]] == "888"] <- NA   # Not performed
+  df[[pct_var]][df[[var_name]] == "999"] <- NA   # Unknown
+  
+  # Create categorical status variable
+  df[[status_var]] <- case_when(
+    # Numeric values 0-100
+    !is.na(as.numeric(df[[var_name]])) & 
+      as.numeric(df[[var_name]]) >= 0 & 
+      as.numeric(df[[var_name]]) <= 100 ~ 
+      ifelse(as.numeric(df[[var_name]]) > 0, "Positive", "Negative"),
+    
+    # Special codes
+    df[[var_name]] == "333" ~ "Positive_NOS",      # NOS = Not Otherwise Specified
+    df[[var_name]] == "888" ~ "Not_performed",
+    df[[var_name]] == "999" ~ NA_character_,       # True unknown → impute
+    
+    TRUE ~ NA_character_
+  )
+  
+  df[[status_var]] <- factor(df[[status_var]], 
+                             levels = c("Negative", "Positive", "Positive_NOS", "Not_performed"))
+  
+  return(df)
+}
+
+# Apply to ER and PR
+df_cleaned <- process_receptor(df_cleaned, "er")
+df_cleaned <- process_receptor(df_cleaned, "pr")
+
+# Result:
+# - er_pct: continuous 0-100 (or NA)
+# - er_status: "Negative", "Positive", "Positive_NOS", "Not_performed", or NA
+# - pr_pct: continuous 0-100 (or NA)
+# - pr_status: "Negative", "Positive", "Positive_NOS", "Not_performed", or NA
 
 
 # ----------------------------- Post-Cleaning Values Check -------------------------------- #
@@ -252,7 +313,7 @@ sum(df_cleaned2$dcn == 1 | df_cleaned2$bd == 0) # 410
 df_cleaned2 <- df_cleaned2[!(df_cleaned2$dcn == 1 | df_cleaned2$bd == 0), ]
 
 nrow(df_cleaned2) # 43,562
-ncol(df_cleaned2) # 44
+ncol(df_cleaned2) # 45
 
 sum(df_cleaned2$m_detec == 6, na.rm = TRUE) # 102
 
@@ -266,12 +327,12 @@ ncol(df_cleaned2) # 45
 # Keep ONLY patients between Age 18-80
 cond <- df_cleaned2$age_i >= 6574 & df_cleaned2$age_i <= 29220
 removed <- df_cleaned2[!cond, , drop = FALSE]
-sum(removed$relapse == 1, na.rm = TRUE) # 45 patients with relapse removed
-nrow(removed) # 5290 patients removed
+sum(removed$relapse == 1, na.rm = TRUE) # 48 patients with relapse removed
+nrow(removed) # 5551 patients removed
 
 
 df_cleaned2 <- df_cleaned2[
-  df_cleaned2$age_i >= 6574 & df_cleaned2$age_i <= 29220, # Removes 5290 patients
+  df_cleaned2$age_i >= 6574 & df_cleaned2$age_i <= 29220, # Removes 5551 patients
 ]
 
 # ----------------------------- NA's per Column -------------------------------- #
@@ -365,7 +426,9 @@ head(missing_by_period[order(-missing_by_period$`2011–2022`), ], 20)
 # Numeric Variables
 par(mfrow = c(2, 2))
 
-for (var in numerical_vars) {
+for (var in c("patid", "tumid", "yyb", "yyi", "age_i", "pathsize",
+              "age_t", "yyf", "age_f", "er", "pr", "age_relapse",
+              "relapse_year", "er_pct", "pr_pct")) {
   hist(df_cleaned2[[var]],
        main = paste("Distribution of", var),
        xlab = var,
@@ -380,7 +443,8 @@ par(mfrow = c(2,2))
 for (var in c("sex", "cant", "nat", "bd", "dcn", "lat", "beh", "m_detec", 
               "mph", "y_ptnm", "grd", "her2rec", "cm", "mp_ind",
               "her2rec", "icd", "topo", "cn", "pt", "pn", "stg", "sfu",
-              "icd10_2", "cancer_grp2", "civ", "ct", "relapse", "lymph", "ven")) {
+              "icd10_2", "cancer_grp2", "civ", "ct", "relapse", "lymph", "ven",
+              "pr_status", "er_status")) {
   counts <- table(df_cleaned2[[var]])
   barplot(counts,
           main = paste("Distribution of", var),
@@ -389,9 +453,4 @@ for (var in c("sex", "cant", "nat", "bd", "dcn", "lat", "beh", "m_detec",
           las = 2)  
 }
 par(mfrow = c(1, 1))
-
-
-
-
-
 

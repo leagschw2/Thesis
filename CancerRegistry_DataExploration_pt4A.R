@@ -8,21 +8,25 @@
 #
 ###############################
 
+library(Amelia)
+library(corrplot)
+library(reshape2)
+
 
   ## Defining Variable Types ##
-# Numeric + Nominal
 nominal_vars <- c(
   "cant","nat","civ","lat","topo","mph",
   "tt1","tt2","tt3", "tt4", "lymph","ven","outcome",
-  "her2rec", "sfu", "m_detec", "y_ptnm"
+  "her2rec", "sfu", "m_detec", "y_ptnm", "pr_status", "er_status",
+  "cm"
 )
 
 ordinal_vars <- c("pt","pn","stg_filled","grd")
 
 numeric_vars <- c(
-  "pr", "er", "pathsize", "time_dx_to_tx", "time_days", "follow_up_year",
+  "pathsize", "time_dx_to_tx", "time_days", "follow_up_year",
   "follow_up_age", "exit_year", "exit_age", "relapse_year", "relapse_age",
-  "index_age", "index_year", "birth_year", "tumid", "patid"
+  "index_age", "index_year", "birth_year", "tumid", "patid", "pr_pct", "er_pct"
 )
 
 # Converting Numeric + Ordinal Cat Variables
@@ -111,9 +115,9 @@ table(df_patient$outcome)
 # Distribution of Variables
 # Numeric
 numeric_vars <- c(
-  "pr", "er", "pathsize", "time_dx_to_tx", "time_days", "follow_up_year",
+  "pathsize", "time_dx_to_tx", "time_days", "follow_up_year",
   "follow_up_age", "exit_year", "exit_age", "relapse_year", "relapse_age",
-  "index_age", "index_year", "birth_year"
+  "index_age", "index_year", "birth_year", "pr_pct", "er_pct"
 )
 
 
@@ -131,8 +135,9 @@ par(mfrow = c(1,1))
 
 categorical_vars <- c(
   "cant","nat","civ","lat","topo","mph",
-  "tt1","tt2","outcome","pt","pn","stg_filled","grd",
-  "her2rec", "lymph", "ven"
+  "tt1","tt2","tt3", "tt4", "lymph","ven","outcome",
+  "her2rec", "sfu", "m_detec", "y_ptnm", "pr_status", "er_status",
+  "pt","pn","stg_filled","grd"
 )
 
 par(mfrow = c(2,2))
@@ -164,13 +169,13 @@ corrplot(cor_missing,
          title="Correlation of Missingness",
          mar=c(0,0,2,0))
 
-with(df_patient, tapply(is.na(er), index_year, mean))
+with(df_patient, tapply(is.na(er_pct), index_year, mean))
 
 
   ## Proportion of Missing by Year of Diagnosis ##
-vars_to_check <- c("er", "pr", "her2rec", "pt", "pn", "grd", 
-                   "stg_filled", "pathsize", "civ", "tt2",
-                   "lymph", "ven")
+vars_to_check <- c("er_pct", "pr_pct","pr_status","er_status", "her2rec", 
+                   "pt", "pn", "grd", "stg_filled", "pathsize", "civ", 
+                   "tt2", "lymph", "ven")
 
 # Missingness proportion by year
 miss_by_year <- sapply(vars_to_check, function(v) {

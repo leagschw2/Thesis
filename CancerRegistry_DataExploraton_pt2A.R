@@ -45,7 +45,7 @@ table(df_cleaned2$ICD_group, df_cleaned2$Cancer_group, useNA = "ifany")
 table(df_cleaned2$ICD10_group, df_cleaned2$Cancer_group, useNA = "ifany")
 
 sum(df_cleaned2$ICD_group == df_cleaned2$ICD10_group & 
-      df_cleaned2$ICD_group == df_cleaned2$Cancer_group, na.rm = TRUE) # 42072
+      df_cleaned2$ICD_group == df_cleaned2$Cancer_group, na.rm = TRUE) # 36,600
 
 
 # -------------------------------- Edits to the Dataset ---------------------------------------- #
@@ -197,7 +197,7 @@ hist(df_cleaned2$time_dx_to_tx,
 df_post2010 <- df_cleaned2[df_cleaned2$yyi >= 2010 & df_cleaned2$yyi <= 2022, ]
 dim(df_post2010) # 16,472    54
 
-table(df_post2010$relapse) # Relapse = 326, subsetting to age 18-80 removed 44 with relapse
+table(df_post2010$relapse) # Relapse = 326, subsetting to age 18-80 removed 48 with relapse
 
 
 #------------------------------------- Mising Values ------------------------- #
@@ -227,9 +227,9 @@ na_summary <- data.frame(
 
 head(na_summary[order(-na_summary$pct_missing), ], 50)
 
-# -------------------------------- Remove Patients Follow-UP = NA ---------------------------------------- #
+# -------------------------------- Remove Patients Follow-UP Years = NA ---------------------------------------- #
 
-sum(is.na(df_post2010$followup_years)) # 16
+sum(is.na(df_post2010$followup_years)) # 14
 df_post2010 <- df_post2010[!is.na(df_post2010$followup_years), ]
 
 sum(is.na(df_post2010$followup_years)) # 0
@@ -293,6 +293,3 @@ for (var in c("sex", "cant", "nat", "bd", "dcn", "lat", "beh", "m_detec",
 }
 par(mfrow = c(1, 1))
 
-
-table(df_post2010$her2rec)
-table(df_cleaned$her2rec)

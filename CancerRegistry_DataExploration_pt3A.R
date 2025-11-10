@@ -5,6 +5,7 @@
 # Name: Lea Gschwenter
 #
 ###############################
+library(stringr)
 
 # Split by patient
 by_pat <- split(df_post2010, df_post2010$patid)
@@ -76,6 +77,9 @@ head(na_summary, 25)
 
 # _______________________ Filling in Stage Manually ____________________ #
 
+cm_before <- df_patient$cm
+stg_before <- df_patient$stg
+
 
 df_patient <- df_patient %>%
   mutate(
@@ -137,24 +141,41 @@ df_patient <- df_patient %>%
       TRUE ~ NA_character_
     ),
     
-    # prefer existing stage; otherwise use derived
-    stg_filled = coalesce(stg, stg_derived)
+    # --- additional rule: if stg is NA and cm == 1, stage is IV ---
+    # normalize cm as character for robust comparison
+    cm_chr = as.character(cm),
+    stg_from_cm = ifelse(is.na(stg) & cm_chr == "1", "IV", NA_character_),
+    
+    # prefer existing stage; otherwise cm-based, then derived
+    stg_filled = coalesce(stg, stg_from_cm, stg_derived),
+    
+    # --- backfill cm: if cm is NA and stage is IV, set cm = 1 ---
+    cm = {
+      tmp <- as.character(cm)
+      tmp[is.na(tmp) & stg_filled == "IV"] <- "1"
+      tmp
+    }
   )
 
 # How many did we fill?
+cm_after <- df_patient$cm
+filled_cm_from_stage <- sum(is.na(cm_before) & df_patient$stg_filled == "IV" & as.character(cm_after) == "1", na.rm = TRUE) # 31
+
 sum(is.na(df_patient$stg) & !is.na(df_patient$stg_filled))
 table(Original = is.na(df_patient$stg), Filled = is.na(df_patient$stg_filled))
 
 
-sum(is.na(df_patient$stg)) # Originally 5877 NAs
-sum(!is.na(df_patient$stg_derived)) # 2950 were NAs were filled
-sum(is.na(df_patient$stg_filled)) # after filling from T/N, 2,927 rows are still missing
+sum(is.na(df_patient$stg)) # Originally 5083 NAs
+sum(!is.na(df_patient$stg_derived)) # 2738 were NAs were filled
+sum(is.na(df_patient$stg_filled)) # after filling from T/N, 2345 rows are still missing
 
 
 ## Dropping Redundant Variables ##
 
 drop_vars <- c("stg_derived", "n_grp", "pt_l","t_grp","pn_l","icd10_2","mp_ind","stg", 
                "beh", "bd", "dcn", "sex", "followup_age","followup_years", "cancer_grp2",
-               "na_count", "na_pct", "period", "ICD_group", "ICD10_group", "cancer_group")
+               "na_count", "na_pct", "period", "ICD_group", "ICD10_group", "Cancer_group",
+               "stg_from_cm", "cm_chr", "er", "pr")
 keep <- setdiff(names(df_patient), drop_vars)
 df_patient <- df_patient[ , keep, drop = FALSE]
+
